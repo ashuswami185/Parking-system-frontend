@@ -43,7 +43,12 @@ export const AuthProvider = ({ children }) => {
       return userData;
     } catch (error) {
       const message = error.response?.data?.message || 'Login failed';
-      toast.error(message);
+      const errors = error.response?.data?.errors;
+      if (errors && errors.length > 0) {
+        toast.error(errors[0].msg);
+      } else {
+        toast.error(message);
+      }
       throw error;
     }
   };
@@ -51,6 +56,48 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       const response = await api.post('/auth/register', userData);
+      
+      const { token, user: newUser } = response.data;
+      
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(newUser));
+      
+      setUser(newUser);
+      toast.success('Registration successful!');
+      
+      return newUser;
+    } catch (error) {
+      const message = error.response?.data?.message || 'Registration failed';
+      const errors = error.response?.data?.errors;
+      if (errors && errors.length > 0) {
+        toast.error(errors[0].msg);
+      } else {
+        toast.error(message);
+      }
+      throw error;
+    }
+  };
+
+  const sendOtp = async (userData) => {
+    try {
+      const response = await api.post('/auth/send-otp', userData);
+      toast.success(response.data.message || 'OTP sent to your email!');
+      return response.data;
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to send OTP';
+      const errors = error.response?.data?.errors;
+      if (errors && errors.length > 0) {
+        toast.error(errors[0].msg);
+      } else {
+        toast.error(message);
+      }
+      throw error;
+    }
+  };
+
+  const registerWithOtp = async (email, otp) => {
+    try {
+      const response = await api.post('/auth/register-with-otp', { email, otp });
       
       const { token, user: newUser } = response.data;
       
@@ -85,6 +132,8 @@ export const AuthProvider = ({ children }) => {
     loading,
     login,
     register,
+    sendOtp,
+    registerWithOtp,
     logout,
     updateUser,
     isAuthenticated: !!user,

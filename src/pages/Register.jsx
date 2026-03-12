@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Building2, Mail, Lock, User, Phone, MapPin, Briefcase } from 'lucide-react';
+import { Building2, Mail, Lock, User, MapPin, Briefcase, CheckCircle2, Circle } from 'lucide-react';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -11,34 +11,110 @@ const Register = () => {
     confirmPassword: '',
     role: 'vendor',
     companyName: '',
-    phone: '',
     address: '',
     vendorId: '',
   });
+
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const { register } = useAuth();
+  const [showOtpScreen, setShowOtpScreen] = useState(false);
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [passwordFocused, setPasswordFocused] = useState(false);
+
+  const { sendOtp, registerWithOtp } = useAuth();
   const navigate = useNavigate();
+
+  const validateForm = () => {
+    let newErrors = {};
+
+    if (!formData.name.trim()) newErrors.name = 'Full Name is required';
+
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(formData.email)) {
+      newErrors.email = 'Invalid email format (e.g. valid@example.com)';
+    }
+
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+    } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/.test(formData.password)) {
+      newErrors.password = 'Please meet all password strength requirements';
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+
+    if (!formData.companyName.trim()) {
+      newErrors.companyName = 'Company Name is required';
+    }
+
+    if (!formData.address.trim()) {
+      newErrors.address = 'Address is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
     });
+    // Clear error for the field when typing
+    if (errors[e.target.name]) {
+      setErrors({ ...errors, [e.target.name]: null });
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match');
-      return;
-    }
+    if (!validateForm()) return;
 
     setLoading(true);
 
     try {
       const { confirmPassword, ...registerData } = formData;
-      await register(registerData);
+      await sendOtp(registerData);
+      setShowOtpScreen(true);
+    } catch (error) {
+      console.error('OTP Send error:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOtpChange = (index, value) => {
+    if (!/^\d*$/.test(value)) return;
+    const newOtp = [...otp];
+    newOtp[index] = value;
+    setOtp(newOtp);
+
+    // Auto-focus next input
+    if (value && index < 5) {
+      document.getElementById(`otp-${index + 1}`).focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      document.getElementById(`otp-${index - 1}`).focus();
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    const otpValue = otp.join('');
+    if (otpValue.length !== 6) {
+      alert('Please enter a 6-digit OTP');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await registerWithOtp(formData.email, otpValue);
       navigate('/dashboard');
     } catch (error) {
       console.error('Registration error:', error);
@@ -48,222 +124,263 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen gradient-bg flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Animated background elements */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-40 left-40 w-80 h-80 bg-pink-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
-
-      <div className="max-w-2xl w-full relative z-10">
-        {/* Logo and Title */}
-        <div className="text-center mb-8 float">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-white rounded-full mb-4 shadow-2xl">
-            <Building2 className="h-10 w-10 text-blue-600" />
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* Header Bar */}
+      <header className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center gap-4">
+          <div className="flex-shrink-0 bg-red-600 rounded-full w-16 h-16 flex items-center justify-center text-white font-bold text-lg border-4 border-red-200">
+            NEEPCO
           </div>
-          <h1 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">NEEPCO</h1>
-          <p className="text-blue-100 text-lg">Create Your Account</p>
+          <div>
+            <h1 className="text-xl font-bold text-gray-800">PROCUREMENT & VENDOR PAYMENT PORTAL</h1>
+            <h2 className="text-sm font-semibold text-gray-600">NORTH EASTERN ELECTRIC POWER CORPORATION LIMITED</h2>
+          </div>
         </div>
+      </header>
 
-        {/* Registration Form */}
-        <div className="bg-white rounded-2xl shadow-2xl p-8 backdrop-blur-sm border border-white/20">
-          <div className="text-center mb-6">
-            <h2 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
-              Join NEEPCO
-            </h2>
-            <p className="text-gray-500 mt-2">Create your account to get started</p>
-          </div>
+      {/* Blue Nav Bar */}
+      <nav className="bg-slate-700 w-full h-10 flex items-center px-8 justify-between text-white text-sm">
+        <div className="flex items-center gap-6">
+          <span className="cursor-pointer hover:text-gray-300">Home</span>
+          <span className="font-semibold cursor-pointer border-b-2 border-white">Register</span>
+        </div>
+      </nav>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Name */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+      {/* Main Content */}
+      <div className="flex-grow flex items-center justify-center p-4">
+        {!showOtpScreen ? (
+          <div className="max-w-2xl w-full bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+            <div className="bg-gradient-to-b from-gray-100 to-white pt-8 pb-4 text-center border-b border-gray-100 relative">
+              <div className="absolute top-0 left-0 w-full h-full overflow-hidden opacity-20 pointer-events-none">
+                <svg viewBox="0 0 1440 320" preserveAspectRatio="none" className="w-full h-full">
+                  <path fill="#4A5568" fillOpacity="1" d="M0,96L80,112C160,128,320,160,480,154.7C640,149,800,107,960,101.3C1120,96,1280,128,1360,144L1440,160L1440,0L1360,0C1280,0,1120,0,960,0C800,0,640,0,480,0C320,0,160,0,80,0L0,0Z"></path>
+                </svg>
+              </div>
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-full border border-gray-200 shadow-sm mb-3 relative z-10">
+                <User className="h-8 w-8 text-slate-700" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-700 relative z-10">REGISTRATION</h2>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-8 space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Name */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    className="input pl-10"
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.name ? 'border-red-500' : 'border-gray-300'}`}
                     placeholder="John Doe"
-                    required
                   />
+                  {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
                 </div>
-              </div>
 
-              {/* Email */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                {/* Email */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Email Address <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="email"
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className="input pl-10"
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
                     placeholder="your.email@example.com"
-                    required
                   />
+                  {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                 </div>
-              </div>
 
-              {/* Password */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                {/* Password */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Password <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="password"
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
-                    className="input pl-10"
+                    onFocus={() => setPasswordFocused(true)}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.password ? 'border-red-500' : 'border-gray-300'}`}
                     placeholder="Enter password"
-                    required
                   />
+                  {(passwordFocused || formData.password.length > 0) && !errors.password && (
+                    <p className={`text-xs mt-1.5 ${
+                      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/.test(formData.password)
+                        ? 'text-green-600 font-medium'
+                        : 'text-amber-600'
+                    }`}>
+                      {/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/.test(formData.password)
+                        ? '✓ Password is strong'
+                        : `Password needs: ${[
+                            formData.password.length < 8 ? '8+ chars' : '',
+                            !/[A-Z]/.test(formData.password) ? '1 uppercase letter' : '',
+                            !/[a-z]/.test(formData.password) ? '1 lowercase letter' : '',
+                            !/\d/.test(formData.password) ? '1 number' : '',
+                            !/[@$!%*?&]/.test(formData.password) ? '1 special character' : '',
+                          ].filter(Boolean).join(', ')}`}
+                    </p>
+                  )}
+                  {errors.password && <p className="text-red-500 text-xs mt-1.5">{errors.password}</p>}
                 </div>
-              </div>
 
-              {/* Confirm Password */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Confirm Password
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                {/* Confirm Password */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Confirm Password <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="password"
                     name="confirmPassword"
                     value={formData.confirmPassword}
                     onChange={handleChange}
-                    className="input pl-10"
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.confirmPassword ? 'border-red-500' : 'border-gray-300'}`}
                     placeholder="Confirm password"
-                    required
                   />
+                  {errors.confirmPassword && <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>}
                 </div>
-              </div>
 
-              {/* Role */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Role
-                </label>
-                <select
-                  name="role"
-                  value={formData.role}
-                  onChange={handleChange}
-                  className="input"
-                  required
-                >
-                  <option value="vendor">Vendor</option>
-                  <option value="auditor">Auditor</option>
-                </select>
-              </div>
-
-              {/* Phone */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Phone Number
-                </label>
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
+                {/* Role */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Role <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="role"
+                    value={formData.role}
                     onChange={handleChange}
-                    className="input pl-10"
-                    placeholder="+91 1234567890"
-                  />
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500"
+                  >
+                    <option value="vendor">Vendor</option>
+                    <option value="auditor">Auditor</option>
+                  </select>
                 </div>
-              </div>
 
-              {/* Company Name */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Company Name
-                </label>
-                <div className="relative">
-                  <Briefcase className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                {/* Company Name */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Company Name <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
                     name="companyName"
                     value={formData.companyName}
                     onChange={handleChange}
-                    className="input pl-10"
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.companyName ? 'border-red-500' : 'border-gray-300'}`}
                     placeholder="ABC Corporation"
+                  />
+                  {errors.companyName && <p className="text-red-500 text-xs mt-1">{errors.companyName}</p>}
+                </div>
+
+                {/* Vendor ID */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Vendor ID (if applicable)
+                  </label>
+                  <input
+                    type="text"
+                    name="vendorId"
+                    value={formData.vendorId}
+                    onChange={handleChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500"
+                    placeholder="VEN-001"
                   />
                 </div>
               </div>
 
-              {/* Vendor ID */}
+              {/* Address */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Vendor ID (if applicable)
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Address <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  name="vendorId"
-                  value={formData.vendorId}
-                  onChange={handleChange}
-                  className="input"
-                  placeholder="VEN-001"
-                />
-              </div>
-            </div>
-
-            {/* Address */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Address
-              </label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                 <textarea
                   name="address"
                   value={formData.address}
                   onChange={handleChange}
-                  className="input pl-10"
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.address ? 'border-red-500' : 'border-gray-300'}`}
                   rows="2"
                   placeholder="Enter full address"
                 />
+                {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address}</p>}
               </div>
+
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-slate-600 hover:bg-slate-700 text-white py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+                >
+                  {loading ? 'Processing...' : 'Register'}
+                </button>
+              </div>
+            </form>
+
+            <div className="bg-gray-50 px-8 py-4 border-t border-gray-100 text-center">
+              <p className="text-sm text-gray-600">
+                Already registered?{' '}
+                <Link to="/login" className="text-blue-600 hover:underline">
+                  Login Here
+                </Link>
+              </p>
+            </div>
+          </div>
+        ) : (
+          /* OTP Screen */
+          <div className="max-w-md w-full bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+            <div className="bg-gradient-to-b from-gray-100 to-white pt-8 pb-4 text-center border-b border-gray-100 relative">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-full border border-gray-200 shadow-sm mb-3">
+                <Mail className="h-8 w-8 text-slate-700" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-700">VERIFY OTP</h2>
+              <p className="text-sm text-gray-500 mt-2 px-4">
+                Please enter the 6-digit OTP sent to <br /><span className="font-semibold text-gray-700">{formData.email}</span>
+              </p>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full btn btn-primary py-3 text-lg font-semibold disabled:opacity-50"
-            >
-              {loading ? 'Creating Account...' : 'Create Account'}
-            </button>
-          </form>
+            <form onSubmit={handleVerifyOtp} className="p-8">
+              <div className="flex justify-center gap-2 mb-6">
+                {otp.map((digit, index) => (
+                  <input
+                    key={index}
+                    id={`otp-${index}`}
+                    type="text"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(index, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                    className="w-10 h-12 text-center text-xl font-bold border border-gray-300 rounded-md focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500"
+                  />
+                ))}
+              </div>
 
-          <div className="mt-6 text-center">
-            <p className="text-sm text-gray-600">
-              Already have an account?{' '}
-              <Link to="/login" className="text-blue-600 hover:text-blue-700 font-semibold">
-                Sign in here
-              </Link>
-            </p>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-slate-600 hover:bg-slate-700 text-white py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+              >
+                {loading ? 'Verifying...' : 'Verify & Complete Registration'}
+              </button>
+
+              <div className="mt-4 text-center">
+                <button type="button" onClick={() => setShowOtpScreen(false)} className="text-sm text-blue-600 hover:underline">
+                  Back to Registration
+                </button>
+              </div>
+            </form>
           </div>
-        </div>
-
-        {/* Footer */}
-        <p className="text-center text-white text-sm mt-8 drop-shadow-lg">
-          © 2024 NEEPCO. All rights reserved.
-        </p>
+        )}
       </div>
+
+      {/* Footer */}
+      <footer className="bg-slate-600 text-center py-3 text-white text-xs">
+        Copyright © 2026 | NEEPCO (North Eastern Electric Power Corporation Limited) | All rights reserved.
+      </footer>
     </div>
   );
 };

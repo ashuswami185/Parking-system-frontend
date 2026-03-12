@@ -1,129 +1,239 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Building2, Mail, Lock } from 'lucide-react';
+import { Building2, Mail, Lock, User, RefreshCw } from 'lucide-react';
 
 const Login = () => {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
+    captcha: '',
   });
+  
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [captchaText, setCaptchaText] = useState('');
+  
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+
+  // If already authenticated, redirect to dashboard
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/dashboard');
+    }
+  }, [isAuthenticated, navigate]);
+
+  // Simple Captcha Generator
+  const generateCaptcha = () => {
+    const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let captcha = '';
+    for (let i = 0; i < 5; i++) {
+      captcha += chars[Math.floor(Math.random() * chars.length)];
+    }
+    setCaptchaText(captcha);
+  };
+
+  useEffect(() => {
+    generateCaptcha();
+  }, []);
+
+  const validateForm = () => {
+    let newErrors = {};
+
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = 'Invalid email format';
+    }
+
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+    }
+
+    if (!formData.captcha) {
+      newErrors.captcha = 'Captcha is required';
+    } else if (formData.captcha !== captchaText) {
+      newErrors.captcha = 'Invalid Captcha text';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
     });
+    if (errors[e.target.name]) {
+      setErrors({ ...errors, [e.target.name]: null });
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!validateForm()) return;
+
     setLoading(true);
 
     try {
       await login(formData.email, formData.password);
       navigate('/dashboard');
     } catch (error) {
-      // Error is already handled by AuthContext with toast notification
-      console.error('Login error:', error);
-      // Don't navigate on error - let user see the error message
+      console.error('Login error full details:', error);
+      const errorMessage = error.response?.data?.message || 'Login failed. Please check credentials.';
+      setErrors({ submit: errorMessage });
+      generateCaptcha(); 
+      setFormData({...formData, captcha: ''});
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen gradient-bg flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Animated background elements */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob"></div>
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-40 left-40 w-80 h-80 bg-pink-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-4000"></div>
-      </div>
-
-      <div className="max-w-md w-full relative z-10">
-        {/* Logo and Title */}
-        <div className="text-center mb-8 float">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-white rounded-full mb-4 shadow-2xl">
-            <Building2 className="h-10 w-10 text-blue-600" />
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* Header Bar */}
+      <header className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center gap-4">
+          <div className="flex-shrink-0 bg-red-600 rounded-full w-16 h-16 flex items-center justify-center text-white font-bold text-lg border-4 border-red-200">
+            NEEPCO
           </div>
-          <h1 className="text-4xl font-bold text-white mb-2 drop-shadow-lg">NEEPCO</h1>
-          <p className="text-blue-100 text-lg">Procurement & Vendor Payment Portal</p>
+          <div>
+            <h1 className="text-xl font-bold text-gray-800">PROCUREMENT & VENDOR PAYMENT PORTAL</h1>
+            <h2 className="text-sm font-semibold text-gray-600">NORTH EASTERN ELECTRIC POWER CORPORATION LIMITED</h2>
+          </div>
         </div>
+      </header>
 
-        {/* Login Form */}
-        <div className="bg-white rounded-2xl shadow-2xl p-8 backdrop-blur-sm border border-white/20">
-          <div className="text-center mb-6">
-            <h2 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
-              Welcome Back
-            </h2>
-            <p className="text-gray-500 mt-2">Sign in to continue to your account</p>
+      {/* Blue Nav Bar */}
+      <nav className="bg-slate-700 w-full h-10 flex items-center px-8 justify-between text-white text-sm">
+        <div className="flex items-center gap-6">
+          <span className="cursor-pointer hover:text-gray-300">Home</span>
+          <span className="font-semibold cursor-pointer border-b-2 border-white">Login</span>
+        </div>
+      </nav>
+
+      {/* Main Content */}
+      <div className="flex-grow flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+          {/* Header section with curves logic */}
+          <div className="bg-gradient-to-b from-gray-100 to-white pt-8 pb-4 text-center border-b border-gray-100 relative">
+            {/* Background Curve effect */}
+            <div className="absolute top-0 left-0 w-full h-full overflow-hidden opacity-20 pointer-events-none">
+              <svg viewBox="0 0 1440 320" preserveAspectRatio="none" className="w-full h-full">
+                <path fill="#4A5568" fillOpacity="1" d="M0,96L80,112C160,128,320,160,480,154.7C640,149,800,107,960,101.3C1120,96,1280,128,1360,144L1440,160L1440,0L1360,0C1280,0,1120,0,960,0C800,0,640,0,480,0C320,0,160,0,80,0L0,0Z"></path>
+              </svg>
+            </div>
+            
+            {/* User Icon */}
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-full border border-gray-200 shadow-sm mb-3 relative z-10">
+              <User className="h-8 w-8 text-slate-700" />
+            </div>
+            <h2 className="text-2xl font-bold text-slate-700 relative z-10">LOGIN</h2>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="input pl-10"
-                  placeholder="your.email@neepco.com"
-                  required
-                />
+          <form onSubmit={handleSubmit} className="p-8 space-y-5">
+            {errors.submit && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded text-sm">
+                {errors.submit}
               </div>
+            )}
+            {/* Username */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Username (Email)
+              </label>
+              <input
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
+                placeholder="Username"
+              />
+              {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
             </div>
 
+            {/* Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
                 Password
               </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="input pl-10"
-                  placeholder="Enter your password"
-                  required
-                />
+              <input
+                type="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.password ? 'border-red-500' : 'border-gray-300'}`}
+                placeholder="Password"
+              />
+              {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
+            </div>
+
+            <div className="text-sm">
+              <Link to="#" className="text-blue-600 hover:underline">
+                Forgot Password?
+              </Link>
+            </div>
+
+            {/* Captcha */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                Captcha
+              </label>
+              <div className="flex items-center gap-3 mb-2">
+                {/* Fake Captcha Image */}
+                <div className="bg-slate-100 border border-slate-300 px-4 py-2 font-mono text-xl text-slate-800 tracking-widest relative overflow-hidden select-none">
+                  {/* Fake Lines */}
+                  <div className="absolute top-1/2 left-0 w-full h-[1px] bg-slate-400 rotate-12"></div>
+                  <div className="absolute top-1/3 left-0 w-full h-[1px] bg-slate-400 -rotate-6"></div>
+                  <span className="relative z-10 font-bold italic" style={{ padding: '0 5px' }}>{captchaText}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={generateCaptcha}
+                  className="p-2 bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors"
+                >
+                  <RefreshCw className="h-5 w-5" />
+                </button>
               </div>
+              <input
+                type="text"
+                name="captcha"
+                value={formData.captcha}
+                onChange={handleChange}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-slate-500 ${errors.captcha ? 'border-red-500' : 'border-gray-300'}`}
+                placeholder="Enter the text displayed above"
+              />
+              {errors.captcha && <p className="text-red-500 text-xs mt-1">{errors.captcha}</p>}
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full btn btn-primary py-3 text-lg font-semibold disabled:opacity-50"
+              className="w-full bg-slate-600 hover:bg-slate-700 text-white py-2 px-4 rounded-md transition-colors disabled:opacity-50 font-semibold"
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? 'Logging in...' : 'Login'}
             </button>
           </form>
 
-          <div className="mt-6 text-center">
+          <div className="bg-gray-50 px-8 py-4 border-t border-gray-100 text-center">
             <p className="text-sm text-gray-600">
-              Don't have an account?{' '}
-              <Link to="/register" className="text-blue-600 hover:text-blue-700 font-semibold">
-                Register here
+              Not Registered?{' '}
+              <Link to="/register" className="text-blue-600 hover:underline font-semibold">
+                Register Here
               </Link>
             </p>
           </div>
         </div>
-
-        {/* Footer */}
-        <p className="text-center text-white text-sm mt-8 drop-shadow-lg">
-          © 2024 NEEPCO. All rights reserved.
-        </p>
       </div>
+
+      {/* Footer */}
+      <footer className="bg-slate-600 text-center py-3 text-white text-xs mt-auto">
+        Copyright © 2026 | NEEPCO (North Eastern Electric Power Corporation Limited) | All rights reserved.
+      </footer>
     </div>
   );
 };
