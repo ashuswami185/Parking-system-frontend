@@ -141,8 +141,6 @@ const Register = () => {
       {/* Blue Nav Bar */}
       <nav className="bg-slate-700 w-full h-10 flex items-center px-8 justify-between text-white text-sm">
         <div className="flex items-center gap-6">
-          <span className="cursor-pointer hover:text-gray-300">Home</span>
-          <span className="font-semibold cursor-pointer border-b-2 border-white">Register</span>
         </div>
       </nav>
 
